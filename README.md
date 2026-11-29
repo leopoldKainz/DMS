@@ -1,6 +1,6 @@
 # Document Management System (DMS)
 
-DMS is a document management system we are building as a semester project. Users can register, log in, upload documents and search them. The backend is an ASP.NET Core REST API (.NET 10) with PostgreSQL, the frontend is a React app. After every upload a message is sent to RabbitMQ so the document can be processed by an OCR worker.
+DMS is a document management system we are building as a semester project. Users can register, log in, upload documents and search them. The backend is an ASP.NET Core REST API (.NET 10) with PostgreSQL, the frontend is a React app. After every upload a message is sent to RabbitMQ so the document can be processed by an OCR worker. Once the text is recognized, a GenAI worker creates a short summary of the document with Google Gemini.
 
 ## Features
 
@@ -12,6 +12,7 @@ DMS is a document management system we are building as a semester project. Users
 - Share requests and document permissions are already implemented in the business layer, but not yet available through the API
 - Standalone OCR worker using Ghostscript and Tesseract for German, English and handwritten documents
 - Two-way messaging queue: OCR request queue and status response queue (Pending, Processing, Done, Failed)
+- GenAI worker that summarizes every document with Google Gemini, in the same language as the document
 - Original file storage in RustFS (S3-compatible) and full-text search indexing in Elasticsearch
 
 ## Tech stack
@@ -33,14 +34,15 @@ Everything runs in Docker Compose.
 The backend is split into decoupled layers and microservices. Each project only knows about the layer below it.
 
 - `DMS.Web` is the React frontend. nginx serves it and forwards everything under `/api/*` to the API.
-- `DMS.API` contains the controllers, JWT authentication, a validation filter, the global exception handler, and the response queue consumer (`OcrResponseConsumer`).
+- `DMS.API` contains the controllers, JWT authentication, a validation filter, the global exception handler, and the response queue consumers (`OcrResponseConsumer`, `SummaryResponseConsumer`).
 - `DMS.OCR` is an independent worker service that consumes OCR processing requests from RabbitMQ, downloads PDFs from RustFS, performs OCR using Ghostscript and Tesseract (supporting German, English, and handwritten files), saves the result into Elasticsearch, and reports processing and completion status back to the API via a dedicated response queue.
+- `DMS.GenAI` is an independent worker service that consumes summary requests from RabbitMQ, sends the OCR text to Google Gemini and reports the summary back to the API via a dedicated response queue. It does not need access to the database, RustFS or Elasticsearch.
 - `DMS.Business` contains the services (`DocumentService`, `UserService`, `ShareRequestService`, `UserDocumentService`) and the `UnitOfWork`.
-- `DMS.Business.Models` holds the DTOs, validators, Mapster config, and the messaging contracts (`ProcessOcrDocument`, `OcrDocumentResponse`).
+- `DMS.Business.Models` holds the DTOs, validators, Mapster config, and the messaging contracts (`ProcessOcrDocument`, `OcrDocumentResponse`, `GenerateDocumentSummary`, `DocumentSummaryResponse`).
 - `DMS.Storage` encapsulates object storage via RustFS (S3 API).
 - `DMS.ELK` encapsulates indexing and full-text search via Elasticsearch.
-- `DMS.DAL` holds the `DmsDbContext`, the entities, and the EF Core configurations.
-- `DMS.API.Test`, `DMS.Business.Test`, `DMS.DAL.Test`, and `DMS.OCR.Test` are the test projects.
+- `DMS.DAL` holds the `DmsDbContext`, the entities, the EF Core configurations, and the migrations.
+- `DMS.API.Test`, `DMS.Business.Test`, `DMS.DAL.Test`, `DMS.OCR.Test`, and `DMS.GenAI.Test` are the test projects.
 
 ```mermaid
 flowchart LR
@@ -56,6 +58,11 @@ flowchart LR
     OCR -- "index extracted text" --> ES[(Elasticsearch)]
     OCR -- "publish status (OcrDocumentResponse)" --> MQ
     MQ -- "ocr-response-queue" --> API
+    API -- "publish (GenerateDocumentSummary)" --> MQ
+    MQ -- "genai-process-queue" --> GenAI[DMS.GenAI]
+    GenAI -- "prompt" --> Gemini([Google Gemini])
+    GenAI -- "publish summary (DocumentSummaryResponse)" --> MQ
+    MQ -- "genai-response-queue" --> API
 ```
 
 A typical request goes like this: the controller gets a DTO, the `ValidationFilter` validates it, the service does the actual work on the entities and at the end `UnitOfWork.SaveChangesAsync()` saves everything in one go. The result is mapped back to a DTO with Mapster. If something goes wrong, the service throws an exception and the `GlobalExceptionHandler` turns it into a `ProblemDetails` response.
@@ -71,7 +78,7 @@ erDiagram
     DOCUMENT ||--o{ SHARE_REQUEST : "shared in"
 ```
 
-`UserDocument` is the join table between users and documents and stores the permission (`Owner` or `User`). We designed the schema in drawSQL, the export (`drawSQL-pgsql-export-2026-09-24.sql`) is loaded automatically when the database container starts for the first time.
+`UserDocument` is the join table between users and documents and stores the permission (`Owner` or `User`). We designed the schema in drawSQL (`drawSQL-pgsql-export-2026-09-24.sql`). The database itself is managed with EF Core migrations (`DMS.DAL/Migrations`), which the API applies automatically on startup. To add a migration run `dotnet tool restore` once and then `dotnet ef migrations add <Name> --project DMS.DAL`.
 
 ### Upload & OCR Flow
 
@@ -105,6 +112,26 @@ sequenceDiagram
     Q->>C: consume OcrDocumentResponse -> Update Document.OcrStatus = Done
 ```
 
+### Summary Flow (GenAI)
+
+```mermaid
+sequenceDiagram
+    participant C as OcrResponseConsumer (API)
+    participant Q as RabbitMQ
+    participant G as DMS.GenAI
+    participant AI as Google Gemini
+    participant S as SummaryResponseConsumer (API)
+
+    C->>C: OcrStatus = Done, SummaryStatus = Pending (saved first)
+    C->>Q: publish GenerateDocumentSummary (ExtractedText)
+    Q->>G: consume GenerateDocumentSummary (genai-process-queue)
+    G->>Q: publish DocumentSummaryResponse (Status: Processing)
+    G->>AI: generateContent (summarize in the document's language)
+    AI-->>G: summary
+    G->>Q: publish DocumentSummaryResponse (Status: Done, Summary)
+    Q->>S: consume DocumentSummaryResponse -> Update Document.Summary / SummaryStatus
+```
+
 ## Design decisions
 
 We use DTOs in the API and never return entities directly. That way things like the password hash or the internal IDs never end up in a response.
@@ -125,6 +152,8 @@ For errors there is one global exception handler. The services just throw except
 Login uses JWT because the frontend is a separate app and we didn't want server-side sessions. Passwords are hashed with PBKDF2 (SHA-256, 600,000 iterations) from the .NET crypto library, so no extra package was needed. The hash has a version prefix, which means we can change the parameters later and old hashes get updated on the next login.
 
 OCR is compute-heavy, so it is detached into its own independent C# service (`DMS.OCR`) that runs outside the API. A dedicated request queue (`ocr-process-queue`) feeds incoming jobs to the worker, and a dedicated response queue (`ocr-response-queue`) informs the API when processing begins (`Processing`), succeeds (`Done`), or fails (`Failed`).
+
+The summary step follows the same pattern with its own worker (`DMS.GenAI`) and queues (`genai-process-queue`, `genai-response-queue`). The API starts it, not the OCR worker: the `OcrResponseConsumer` first saves `OcrStatus = Done` and only then requests the summary, so the workers stay independent of each other and the API is the only place that coordinates the flow. Gemini is called through its REST API with a plain `HttpClient`; transient errors (HTTP 429/5xx) are retried a few times before the summary is marked as `Failed`.
 
 Because nginx proxies `/api` to the backend, frontend and API run under the same origin and we don't need any CORS setup.
 
@@ -148,7 +177,10 @@ ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=dms;Username=dms
 RABBITMQ_DEFAULT_USER=rabbitmq
 RABBITMQ_DEFAULT_PASS=rabbitmq_password
 ConnectionStrings__RabbitMq=amqp://rabbitmq:rabbitmq_password@rabbitmq:5672
+Gemini__ApiKey=<your Google AI Studio API key>
 ```
+
+The Gemini model can be changed with `Gemini__Model` (default `gemini-3.8-flash`).
 
 `local-compose.yml` reads `.env.local`, `docker-compose.yml` reads `.env`.
 
@@ -181,7 +213,7 @@ docker compose -f local-compose.yml down      # stop
 docker compose -f local-compose.yml down -v   # stop and delete the database volume
 ```
 
-After `down -v` the schema is created again on the next start.
+After `down -v` the schema is created again by the EF Core migrations on the next start of the API.
 
 ### Endpoints
 
@@ -205,10 +237,11 @@ We mainly write unit tests with NUnit. Dependencies are mocked with Moq. To mock
 
 There is one test project per layer:
 
-- `DMS.API.Test` tests the `DocumentController`, `UserController`, and `OcrResponseConsumer`.
+- `DMS.API.Test` tests the `DocumentController`, `UserController`, `OcrResponseConsumer`, and `SummaryResponseConsumer`.
 - `DMS.Business.Test` tests the services and their rules, for example that you can't share a document with yourself, that a user can't get access to the same document twice, or that an error is thrown for unknown users.
 - `DMS.Business.Test/DtoValidatorTests` checks the validators with valid and invalid input.
 - `DMS.OCR.Test` tests `OcrWorkerConsumer` (message processing, S3 download, Elasticsearch indexing, and response queue publishing) and `GhostscriptTesseractOcrService`.
+- `DMS.GenAI.Test` tests `GenAiWorkerConsumer` (status messages) and `GeminiSummaryService` (request format, response parsing, retries) with a fake `HttpMessageHandler`, so no real Gemini calls are made.
 - `DMS.DAL.Test` exists for data access layer tests.
 
 Run all tests with:

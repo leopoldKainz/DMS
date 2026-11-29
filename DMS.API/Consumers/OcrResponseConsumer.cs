@@ -1,5 +1,6 @@
 using DMS.Business.Models;
 using DMS.DAL;
+using DMS.DAL.Enums;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -30,7 +31,32 @@ public class OcrResponseConsumer : IConsumer<OcrDocumentResponse>
         }
 
         document.OcrStatus = message.Status;
+
+        var requestSummary = message.Status == OcrStatus.Done && !string.IsNullOrWhiteSpace(message.ExtractedText);
+        if (requestSummary)
+        {
+            document.SummaryStatus = SummaryStatus.Pending;
+            document.Summary = null;
+        }
+        else if (message.Status is OcrStatus.Done or OcrStatus.Failed)
+        {
+            // OCR finished without usable text, so no summary can be generated.
+            document.SummaryStatus = SummaryStatus.Failed;
+        }
+
         await _dbContext.SaveChangesAsync();
         _logger.LogInformation("Successfully updated document {DocumentId} OCR status to {Status}", message.DocumentId, message.Status);
+
+        if (requestSummary)
+        {
+            await context.Publish(new GenerateDocumentSummary
+            {
+                JobId = message.JobId,
+                DocumentId = message.DocumentId,
+                DocumentName = document.Name,
+                Text = message.ExtractedText!
+            }, context.CancellationToken);
+            _logger.LogInformation("Requested summary generation for document {DocumentId}", message.DocumentId);
+        }
     }
 }

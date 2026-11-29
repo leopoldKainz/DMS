@@ -31,7 +31,6 @@
         loop:
           - ./docker-compose.yml
           - ./.env
-          - ./drawSQL-pgsql-export-2026-09-24.sql
 
     - name: Pull latest image and start Docker Compose
       command: docker compose up -d --pull always

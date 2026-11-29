@@ -5,6 +5,7 @@ import {
   type DocumentMetadata,
   type DocumentUserDto,
   type OcrStatus,
+  type SummaryStatus,
 } from '../api/documents'
 import { getSession } from '../api/http'
 import { formatDateLong, formatSize } from '../lib/format'
@@ -21,6 +22,13 @@ const OCR_STATUS: Record<OcrStatus, { label: string; className: string }> = {
   Processing: { label: 'Läuft …', className: 'text-bleistift' },
   Done: { label: 'Abgeschlossen', className: 'text-mappe' },
   Failed: { label: 'Fehlgeschlagen', className: 'text-typ-rot' },
+}
+
+const SUMMARY_STATUS: Record<SummaryStatus, { label: string; className: string }> = {
+  Pending: { label: 'Ausstehend …', className: 'text-bleistift' },
+  Processing: { label: 'Wird erstellt …', className: 'text-bleistift' },
+  Done: { label: 'Keine Zusammenfassung vorhanden.', className: 'text-bleistift' },
+  Failed: { label: 'Zusammenfassung konnte nicht erstellt werden.', className: 'text-typ-rot' },
 }
 
 function displayName(user: DocumentUserDto, currentUsername: string | null | undefined): string {
@@ -107,6 +115,19 @@ export default function DocumentInfo({ doc, heading: Heading, onDelete }: Props)
           </dd>
         </div>
       </dl>
+
+      {doc.summaryStatus ? (
+        <section className={`max-w-lg ${Heading === 'h1' ? 'mt-8' : 'mt-5'}`} aria-live="polite">
+          <h3 className="text-[15px] text-bleistift">Zusammenfassung</h3>
+          {doc.summaryStatus === 'Done' && doc.summary ? (
+            <p className="mt-2 text-[15px] leading-relaxed whitespace-pre-line">{doc.summary}</p>
+          ) : (
+            <p className={`mt-2 text-[15px] ${SUMMARY_STATUS[doc.summaryStatus].className}`}>
+              {SUMMARY_STATUS[doc.summaryStatus].label}
+            </p>
+          )}
+        </section>
+      ) : null}
 
       <div className={`text-[15px] ${Heading === 'h1' ? 'mt-8' : 'mt-5'}`}>
         {confirming ? (
