@@ -98,6 +98,14 @@ jobs:
           push: true
           tags: ${{ secrets.DOCKER_USERNAME }}/dms-ocr:latest
   
+      - name: Build and push GenAI Worker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./DMS.GenAI/Dockerfile
+          push: true
+          tags: ${{ secrets.DOCKER_USERNAME }}/dms-genai:latest
+
       - name: Build and push Web image
         uses: docker/build-push-action@v5
         with:

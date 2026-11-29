@@ -17,6 +17,12 @@ public class DocumentsConfiguration : BaseEntityConfiguration<Document>
         builder.Property(x => x.OcrStatus).HasColumnName("ocr_status").IsRequired();
         builder.Property(x => x.OcrStatus).HasConversion<string>();
         builder.Property(x => x.OcrStatus).HasMaxLength(20);
+        builder.HasIndex(x => x.OcrStatus);
+
+        builder.Property(x => x.SummaryStatus).HasColumnName("summary_status").IsRequired();
+        builder.Property(x => x.SummaryStatus).HasConversion<string>();
+        builder.Property(x => x.SummaryStatus).HasMaxLength(20);
+        builder.Property(x => x.Summary).HasColumnName("summary").IsRequired(false);
 
         builder.OwnsOne(x => x.Metadata, metadata =>
         {

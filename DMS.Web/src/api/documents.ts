@@ -1,6 +1,7 @@
 import { query, request, requestBlob } from './http'
 
 export type OcrStatus = 'Pending' | 'Processing' | 'Done' | 'Failed'
+export type SummaryStatus = OcrStatus
 
 export interface DocumentMetadata {
   contentType?: string | null
@@ -15,6 +16,8 @@ export interface DocumentDto {
   createdAt: string
   updatedOn?: string | null
   ocrStatus?: OcrStatus
+  summaryStatus?: SummaryStatus
+  summary?: string | null
   metadata?: DocumentMetadata
 }
 

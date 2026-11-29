@@ -10,5 +10,7 @@ public record DocumentDto(
 {
     public DateTime? UpdatedOn { get; init; }
     public string OcrStatus { get; init; } = string.Empty;
+    public string SummaryStatus { get; init; } = string.Empty;
+    public string? Summary { get; init; }
     public DocumentMetadataDto Metadata { get; init; } = new(null, null);
 }

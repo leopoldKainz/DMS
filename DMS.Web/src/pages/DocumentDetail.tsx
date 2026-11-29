@@ -4,6 +4,13 @@ import { deleteDocument, getDocument, type DocumentDto } from '../api/documents'
 import DocumentInfo from '../components/DocumentInfo'
 import DocumentViewer from '../components/DocumentViewer'
 
+const POLL_INTERVAL_MS = 3000
+const POLL_TIMEOUT_MS = 5 * 60 * 1000
+
+function isRunning(status: string | undefined) {
+  return status === 'Pending' || status === 'Processing'
+}
+
 export default function DocumentDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -15,6 +22,23 @@ export default function DocumentDetail() {
       .then(setDoc)
       .catch((e: Error) => setError(e.message))
   }, [id])
+
+  // Refresh while OCR or the summary is still running, so results show up without a reload.
+  const inProgress = doc !== null && (isRunning(doc.ocrStatus) || isRunning(doc.summaryStatus))
+  useEffect(() => {
+    if (!inProgress) return
+    const startedAt = Date.now()
+    const timer = setInterval(() => {
+      if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
+        clearInterval(timer)
+        return
+      }
+      getDocument(id!)
+        .then(setDoc)
+        .catch(() => {})
+    }, POLL_INTERVAL_MS)
+    return () => clearInterval(timer)
+  }, [id, inProgress])
 
   function remove() {
     if (!doc) return

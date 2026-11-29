@@ -94,6 +94,7 @@ namespace DMS.API
             builder.Services.AddMassTransit(x =>
             {
                 x.AddConsumer<OcrResponseConsumer>();
+                x.AddConsumer<SummaryResponseConsumer>();
 
                 x.UsingRabbitMq((context, cfg) =>
                 {
@@ -104,12 +105,22 @@ namespace DMS.API
                     {
                         e.ConfigureConsumer<OcrResponseConsumer>(context);
                     });
+                    cfg.ReceiveEndpoint("genai-response-queue", e =>
+                    {
+                        e.ConfigureConsumer<SummaryResponseConsumer>(context);
+                    });
                 });
             });
 
             builder.Services.AddHealthChecks();
 
             var app = builder.Build();
+
+            using (var scope = app.Services.CreateScope())
+            {
+                scope.ServiceProvider.GetRequiredService<DmsDbContext>().Database.Migrate();
+            }
+
             app.UseExceptionHandler();
 
             if (app.Environment.IsDevelopment())

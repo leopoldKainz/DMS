@@ -259,6 +259,13 @@ components:
         createdAt:
           type: string
           format: date-time
+        summaryStatus:
+          type: string
+          enum: [Pending, Processing, Done, Failed]
+        summary:
+          type: string
+          nullable: true
+          description: AI-generated summary (Google Gemini), written in the language of the document.
       required:
         - id
         - name
