@@ -10,6 +10,7 @@ import { ApiError } from '../api/http'
 import DocumentInfo from '../components/DocumentInfo'
 import DocumentSheet from '../components/DocumentSheet'
 import DocumentsTable, { type Sort, type SortKey } from '../components/DocumentsTable'
+import IncomingShares from '../components/IncomingShares'
 import RegisterTabs, { type TypeCount } from '../components/RegisterTabs'
 import UploadField from '../components/UploadField'
 import { useMediaQuery } from '../lib/useMediaQuery'
@@ -133,6 +134,8 @@ export default function Dashboard() {
             {error}
           </p>
         ) : null}
+
+        <IncomingShares onAccepted={reload} className="mt-4" />
       </div>
 
       <div className="[grid-area:tabs]">

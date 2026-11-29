@@ -85,9 +85,8 @@ public class ShareRequestServiceTests
     {
         var service = CreateService();
 
-        var result = await service.AcceptAsync(_pendingRequest.EntityId, Permission.User);
+        await service.AcceptAsync(_pendingRequest.EntityId, _other.EntityId);
 
-        Assert.That(result, Is.True);
         _mockUserDocuments.Verify(s => s.AddAsync(
             It.Is<UserDocument>(ud => ud.UserId == 3 && ud.DocumentId == 10 && ud.Permission == Permission.User),
             It.IsAny<CancellationToken>()), Times.Once);
@@ -96,13 +95,11 @@ public class ShareRequestServiceTests
     }
 
     [Test]
-    public async Task AcceptAsync_UnknownId_ReturnsFalse()
+    public void AcceptAsync_UnknownId_ThrowsNotFoundException()
     {
         var service = CreateService();
 
-        var result = await service.AcceptAsync(Guid.NewGuid(), Permission.User);
-
-        Assert.That(result, Is.False);
+        Assert.ThrowsAsync<NotFoundException>(() => service.AcceptAsync(Guid.NewGuid(), _other.EntityId));
         _mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

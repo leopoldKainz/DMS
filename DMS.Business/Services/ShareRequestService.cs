@@ -97,14 +97,9 @@ public class ShareRequestService : BaseService<ShareRequest>, IShareRequestServi
             sr.Document.EntityId == documentId, ct);
     }
 
-    public async Task<bool> AcceptAsync(Guid shareRequestId, Permission permission, CancellationToken ct = default)
+    public async Task AcceptAsync(Guid shareRequestId, Guid recieverId, CancellationToken ct = default)
     {
-        var shareRequest = await GetWithRelationsAsync(shareRequestId, ct);
-        if (shareRequest == null)
-        {
-            return false;
-        }
-
+        var shareRequest = await GetForRecieverAsync(shareRequestId, recieverId, ct);
         var reciever = shareRequest.Reciever;
         var document = shareRequest.Document;
 
@@ -118,20 +113,52 @@ public class ShareRequestService : BaseService<ShareRequest>, IShareRequestServi
                 User = reciever,
                 DocumentId = document.Id,
                 Document = document,
-                Permission = permission
+                Permission = Permission.User
             }, ct);
         }
 
         _dbSet.Remove(shareRequest);
 
         _logger.LogInformation("Share request {ShareRequestId} accepted: user {UserId} got {Permission} on document {DocumentId}",
-            shareRequestId, reciever.EntityId, permission, document.EntityId);
-        return true;
+            shareRequestId, reciever.EntityId, Permission.User, document.EntityId);
     }
 
-    public async Task<bool> DeclineAsync(Guid shareRequestId, CancellationToken ct = default)
+    public async Task DeclineAsync(Guid shareRequestId, Guid recieverId, CancellationToken ct = default)
     {
-        return await RemoveByIdAsync(shareRequestId, ct);
+        var shareRequest = await GetForRecieverAsync(shareRequestId, recieverId, ct);
+        _dbSet.Remove(shareRequest);
+
+        _logger.LogInformation("Share request {ShareRequestId} declined by user {UserId}", shareRequestId, recieverId);
+    }
+
+    public async Task CancelAsync(Guid shareRequestId, Guid ownerId, CancellationToken ct = default)
+    {
+        var shareRequest = await GetWithRelationsAsync(shareRequestId, ct)
+            ?? throw new NotFoundException($"Share request {shareRequestId} not found.");
+
+        if (shareRequest.Owner.EntityId != ownerId)
+        {
+            _logger.LogWarning("User {UserId} tried to cancel share request {ShareRequestId} without being its sender", ownerId, shareRequestId);
+            throw new ForbiddenException($"User {ownerId} did not send share request {shareRequestId}.");
+        }
+
+        _dbSet.Remove(shareRequest);
+
+        _logger.LogInformation("Share request {ShareRequestId} cancelled by user {UserId}", shareRequestId, ownerId);
+    }
+
+    private async Task<ShareRequest> GetForRecieverAsync(Guid shareRequestId, Guid recieverId, CancellationToken ct)
+    {
+        var shareRequest = await GetWithRelationsAsync(shareRequestId, ct)
+            ?? throw new NotFoundException($"Share request {shareRequestId} not found.");
+
+        if (shareRequest.Reciever.EntityId != recieverId)
+        {
+            _logger.LogWarning("User {UserId} tried to answer share request {ShareRequestId} addressed to someone else", recieverId, shareRequestId);
+            throw new ForbiddenException($"Share request {shareRequestId} is not addressed to user {recieverId}.");
+        }
+
+        return shareRequest;
     }
 
     private IQueryable<ShareRequest> WithRelations()

@@ -110,4 +110,72 @@ public class UserDocumentService : IUserDocumentService
         _logger.LogInformation("Revoked access on document {DocumentId} for user {UserId}", documentId, userId);
         return true;
     }
+
+    public async Task ChangePermissionAsync(Guid currentUserId, Guid documentId, Guid targetUserId, Permission permission, CancellationToken ct = default)
+    {
+        await EnsureOwnerAsync(currentUserId, documentId, ct);
+
+        if (currentUserId == targetUserId)
+        {
+            throw new ArgumentException("You cannot change your own permission.");
+        }
+
+        var userDocument = await GetAsync(targetUserId, documentId, ct)
+            ?? throw new NotFoundException($"User {targetUserId} has no access to document {documentId}.");
+
+        userDocument.Permission = permission;
+        _context.UserDocuments.Update(userDocument);
+
+        _logger.LogInformation("User {CurrentUserId} changed permission on document {DocumentId} for user {TargetUserId} to {Permission}",
+            currentUserId, documentId, targetUserId, permission);
+    }
+
+    public async Task RemoveUserAsync(Guid currentUserId, Guid documentId, Guid targetUserId, CancellationToken ct = default)
+    {
+        await EnsureOwnerAsync(currentUserId, documentId, ct);
+
+        if (currentUserId == targetUserId)
+        {
+            throw new ArgumentException("You cannot remove yourself, leave the document instead.");
+        }
+
+        var userDocument = await GetAsync(targetUserId, documentId, ct)
+            ?? throw new NotFoundException($"User {targetUserId} has no access to document {documentId}.");
+
+        _context.UserDocuments.Remove(userDocument);
+
+        _logger.LogInformation("User {CurrentUserId} removed user {TargetUserId} from document {DocumentId}", currentUserId, targetUserId, documentId);
+    }
+
+    public async Task LeaveAsync(Guid currentUserId, Guid documentId, CancellationToken ct = default)
+    {
+        var userDocument = await GetAsync(currentUserId, documentId, ct)
+            ?? throw new NotFoundException($"Document with ID {documentId} not found.");
+
+        if (userDocument.Permission == Permission.Owner)
+        {
+            var ownerCount = await _context.UserDocuments
+                .CountAsync(ud => ud.DocumentId == userDocument.DocumentId && ud.Permission == Permission.Owner, ct);
+            if (ownerCount <= 1)
+            {
+                throw new ConflictException("The last owner cannot leave the document. Make someone else an owner first or delete the document.");
+            }
+        }
+
+        _context.UserDocuments.Remove(userDocument);
+
+        _logger.LogInformation("User {CurrentUserId} left document {DocumentId}", currentUserId, documentId);
+    }
+
+    private async Task EnsureOwnerAsync(Guid userId, Guid documentId, CancellationToken ct)
+    {
+        var userDocument = await GetAsync(userId, documentId, ct)
+            ?? throw new NotFoundException($"Document with ID {documentId} not found.");
+
+        if (userDocument.Permission != Permission.Owner)
+        {
+            _logger.LogWarning("User {UserId} tried to manage access to document {DocumentId} without being an owner", userId, documentId);
+            throw new ForbiddenException($"User {userId} is not an owner of document {documentId}.");
+        }
+    }
 }
