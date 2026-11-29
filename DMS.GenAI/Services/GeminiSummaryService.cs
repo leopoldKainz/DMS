@@ -66,11 +66,38 @@ public class GeminiSummaryService : ISummaryService
             request.Content = JsonContent.Create(body, options: JsonOptions);
             request.Headers.Add("x-goog-api-key", _options.ApiKey);
 
-            using var response = await _httpClient.SendAsync(request, ct);
+            // Each attempt gets its own timeout, so a hanging request can be retried.
+            using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            attemptCts.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
+
+            HttpResponseMessage response;
+            try
+            {
+                response = await _httpClient.SendAsync(request, attemptCts.Token);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested && ex is OperationCanceledException or HttpRequestException)
+            {
+                var reason = ex is OperationCanceledException
+                    ? $"no response within {_options.TimeoutSeconds} seconds"
+                    : $"network error: {ex.Message}";
+
+                if (attempt < attempts)
+                {
+                    var delay = TimeSpan.FromSeconds(_options.RetryDelaySeconds * attempt);
+                    _logger.LogWarning("Gemini request failed ({Reason}) (attempt {Attempt}/{Attempts}), retrying in {Delay}",
+                        reason, attempt, attempts, delay);
+                    await Task.Delay(delay, ct);
+                    continue;
+                }
+
+                throw new SummaryGenerationException($"Gemini request failed after {attempts} attempts: {reason}.", ex);
+            }
+
+            using var _ = response;
 
             if (response.IsSuccessStatusCode)
             {
-                var result = await response.Content.ReadFromJsonAsync<GenerateContentResponse>(JsonOptions, ct);
+                var result = await response.Content.ReadFromJsonAsync<GenerateContentResponse>(JsonOptions, attemptCts.Token);
                 var candidate = result?.Candidates?.FirstOrDefault();
                 var summary = string.Concat(candidate?.Content?.Parts?.Select(p => p.Text) ?? []).Trim();
 

@@ -132,6 +132,50 @@ public class GeminiSummaryServiceTests
     }
 
     [Test]
+    public async Task SummarizeAsync_NetworkError_RetriesAndSucceeds()
+    {
+        // Arrange
+        _handler.Exceptions.Enqueue(new HttpRequestException("Connection reset"));
+        _handler.Responses.Enqueue(Json(HttpStatusCode.OK, SuccessBody));
+        var service = CreateService();
+
+        // Act
+        var summary = await service.SummarizeAsync("Text");
+
+        // Assert
+        Assert.That(summary, Is.EqualTo("Kurze Zusammenfassung."));
+        Assert.That(_handler.Requests, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void SummarizeAsync_TimeoutOnEveryAttempt_ThrowsAfterMaxAttempts()
+    {
+        // Arrange
+        _options.TimeoutSeconds = 1;
+        _options.MaxAttempts = 2;
+        _handler.HangForever = true;
+        var service = CreateService();
+
+        // Act & Assert
+        var ex = Assert.ThrowsAsync<SummaryGenerationException>(() => service.SummarizeAsync("Text"));
+        Assert.That(ex!.Message, Does.Contain("no response within 1 seconds"));
+        Assert.That(_handler.Requests, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void SummarizeAsync_CallerCancels_ThrowsOperationCanceledWithoutRetry()
+    {
+        // Arrange
+        _handler.HangForever = true;
+        var service = CreateService();
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+
+        // Act & Assert
+        Assert.CatchAsync<OperationCanceledException>(() => service.SummarizeAsync("Text", cts.Token));
+        Assert.That(_handler.Requests, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void SummarizeAsync_ClientError_ThrowsWithoutRetry()
     {
         // Arrange
@@ -185,13 +229,25 @@ public class GeminiSummaryServiceTests
     private sealed class FakeHandler : HttpMessageHandler
     {
         public Queue<HttpResponseMessage> Responses { get; } = new();
+        public Queue<Exception> Exceptions { get; } = new();
         public List<CapturedRequest> Requests { get; } = new();
+        public bool HangForever { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var body = request.Content == null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
             var apiKey = request.Headers.TryGetValues("x-goog-api-key", out var values) ? values.Single() : null;
             Requests.Add(new CapturedRequest(request.Method, request.RequestUri!, apiKey, body));
+
+            if (HangForever)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            if (Exceptions.Count > 0)
+            {
+                throw Exceptions.Dequeue();
+            }
 
             return Responses.Count > 0
                 ? Responses.Dequeue()

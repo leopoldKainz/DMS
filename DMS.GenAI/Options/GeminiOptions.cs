@@ -11,8 +11,10 @@ public class GeminiOptions
     /// <summary>Longer texts are truncated before being sent to the model.</summary>
     public int MaxInputChars { get; set; } = 200_000;
 
-    /// <summary>Attempts per request for transient errors (HTTP 429 / 5xx).</summary>
+    /// <summary>Attempts per request for transient errors (HTTP 429 / 5xx, timeouts, network errors).</summary>
     public int MaxAttempts { get; set; } = 3;
     public int RetryDelaySeconds { get; set; } = 5;
-    public int TimeoutSeconds { get; set; } = 120;
+
+    /// <summary>Timeout per attempt.</summary>
+    public int TimeoutSeconds { get; set; } = 60;
 }

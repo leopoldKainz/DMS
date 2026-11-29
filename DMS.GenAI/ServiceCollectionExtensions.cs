@@ -17,7 +17,8 @@ public static class ServiceCollectionExtensions
             var options = sp.GetRequiredService<IOptions<GeminiOptions>>().Value;
             var baseUrl = options.BaseUrl.EndsWith('/') ? options.BaseUrl : options.BaseUrl + "/";
             client.BaseAddress = new Uri(baseUrl);
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+            // The per-attempt timeout is enforced in GeminiSummaryService (Gemini__TimeoutSeconds).
+            client.Timeout = Timeout.InfiniteTimeSpan;
         });
 
         return services;
