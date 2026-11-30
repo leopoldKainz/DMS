@@ -9,6 +9,7 @@ import {
 } from '../api/documents'
 import { getSession } from '../api/http'
 import { formatDateLong, formatSize } from '../lib/format'
+import ShareSection from './ShareSection'
 
 const ROW = 'grid grid-cols-[7.5rem_1fr] gap-x-4 border-t border-linie py-3'
 
@@ -40,12 +41,14 @@ interface Props {
   doc: DocumentDto
   heading: 'h1' | 'h2'
   onDelete: () => void
+  sharing?: boolean
 }
 
-export default function DocumentInfo({ doc, heading: Heading, onDelete }: Props) {
+export default function DocumentInfo({ doc, heading: Heading, onDelete, sharing = false }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [users, setUsers] = useState<DocumentUserDto[] | null>(null)
   const [usersError, setUsersError] = useState(false)
+  const [usersVersion, setUsersVersion] = useState(0)
   const currentUsername = getSession()?.username
 
   useEffect(() => {
@@ -56,9 +59,10 @@ export default function DocumentInfo({ doc, heading: Heading, onDelete }: Props)
         if (!controller.signal.aborted) setUsersError(true)
       })
     return () => controller.abort()
-  }, [doc.id])
+  }, [doc.id, usersVersion])
 
-  const owner = users?.find((u) => u.permission === 'Owner')
+  const owners = users?.filter((u) => u.permission === 'Owner') ?? []
+  const isOwner = users?.some((u) => u.permission === 'Owner' && u.username === currentUsername) ?? false
   const pending = usersError ? 'Nicht verfügbar' : '…'
 
   return (
@@ -111,7 +115,11 @@ export default function DocumentInfo({ doc, heading: Heading, onDelete }: Props)
         <div className={ROW}>
           <dt className="text-bleistift">Besitzer</dt>
           <dd className="break-words">
-            {users ? (owner ? displayName(owner, currentUsername) : 'Unbekannt') : pending}
+            {users
+              ? owners.length > 0
+                ? owners.map((o) => displayName(o, currentUsername)).join(', ')
+                : 'Unbekannt'
+              : pending}
           </dd>
         </div>
       </dl>
@@ -129,35 +137,46 @@ export default function DocumentInfo({ doc, heading: Heading, onDelete }: Props)
         </section>
       ) : null}
 
-      <div className={`text-[15px] ${Heading === 'h1' ? 'mt-8' : 'mt-5'}`}>
-        {confirming ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span>Dieses Dokument endgültig löschen?</span>
+      {sharing && users ? (
+        <ShareSection
+          documentId={doc.id}
+          users={users}
+          currentUsername={currentUsername}
+          onChanged={() => setUsersVersion((n) => n + 1)}
+        />
+      ) : null}
+
+      {isOwner ? (
+        <div className={`text-[15px] ${Heading === 'h1' ? 'mt-8' : 'mt-5'}`}>
+          {confirming ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span>Dieses Dokument endgültig löschen?</span>
+              <button
+                type="button"
+                onClick={onDelete}
+                className="rounded-[4px] bg-typ-rot px-3 py-1.5 font-medium text-white hover:brightness-95"
+              >
+                Löschen
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                className="text-bleistift hover:text-graphit"
+              >
+                Behalten
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={onDelete}
-              className="rounded-[4px] bg-typ-rot px-3 py-1.5 font-medium text-white hover:brightness-95"
+              onClick={() => setConfirming(true)}
+              className="text-bleistift hover:text-typ-rot hover:underline"
             >
-              Löschen
+              Dokument löschen
             </button>
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className="text-bleistift hover:text-graphit"
-            >
-              Behalten
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className="text-bleistift hover:text-typ-rot hover:underline"
-          >
-            Dokument löschen
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      ) : null}
     </div>
   )
 }

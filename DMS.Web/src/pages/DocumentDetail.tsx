@@ -67,7 +67,7 @@ export default function DocumentDetail() {
         <div className="mt-5 grid gap-8 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
           <DocumentViewer key={doc.id} doc={doc} className="lg:min-h-0" />
           <aside aria-label="Metadaten" className="lg:min-h-0 lg:overflow-y-auto">
-            <DocumentInfo key={doc.id} doc={doc} heading="h1" onDelete={remove} />
+            <DocumentInfo key={doc.id} doc={doc} heading="h1" onDelete={remove} sharing />
           </aside>
         </div>
       ) : null}

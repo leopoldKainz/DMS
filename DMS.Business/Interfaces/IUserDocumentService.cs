@@ -15,4 +15,7 @@ public interface IUserDocumentService
     Task<UserDocument> GrantAsync(Guid userId, Guid documentId, Permission permission, CancellationToken ct = default);
     Task<bool> UpdatePermissionAsync(Guid userId, Guid documentId, Permission permission, CancellationToken ct = default);
     Task<bool> RevokeAsync(Guid userId, Guid documentId, CancellationToken ct = default);
+    Task ChangePermissionAsync(Guid currentUserId, Guid documentId, Guid targetUserId, Permission permission, CancellationToken ct = default);
+    Task RemoveUserAsync(Guid currentUserId, Guid documentId, Guid targetUserId, CancellationToken ct = default);
+    Task LeaveAsync(Guid currentUserId, Guid documentId, CancellationToken ct = default);
 }

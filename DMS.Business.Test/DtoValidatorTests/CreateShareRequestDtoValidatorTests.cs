@@ -18,10 +18,7 @@ public class CreateShareRequestDtoValidatorTests
     public void Validate_ValidShareRequestDto_PassesValidation()
     {
         // Arrange
-        var ownerId = Guid.NewGuid();
-        var receiverId = Guid.NewGuid();
-        var documentId = Guid.NewGuid();
-        var validDto = new CreateShareRequestDto(ownerId, receiverId, documentId);
+        var validDto = new CreateShareRequestDto(Guid.NewGuid(), "anna");
 
         // Act
         var result = _validator.TestValidate(validDto);
@@ -33,16 +30,14 @@ public class CreateShareRequestDtoValidatorTests
     [Test]
     public void Validate_FaultyShareRequestDto_FailsValidation()
     {
-        // Arrange: empty GUIDs and receiver equals owner
-        var sameId = Guid.Empty;
-        var faultyDto = new CreateShareRequestDto(sameId, sameId, sameId);
+        // Arrange: empty document ID and no username
+        var faultyDto = new CreateShareRequestDto(Guid.Empty, "");
 
         // Act
         var result = _validator.TestValidate(faultyDto);
 
         // Assert
-        result.ShouldHaveValidationErrorFor(x => x.OwnerId);
-        result.ShouldHaveValidationErrorFor(x => x.RecieverId);
         result.ShouldHaveValidationErrorFor(x => x.DocumentId);
+        result.ShouldHaveValidationErrorFor(x => x.Username);
     }
 }

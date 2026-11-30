@@ -29,7 +29,10 @@ public class MappingConfig : IRegister
         config.NewConfig<ShareRequest, ShareRequestDto>()
             .Map(dest => dest.Id, src => src.EntityId)
             .Map(dest => dest.OwnerId, src => src.Owner != null ? src.Owner.EntityId : Guid.Empty)
+            .Map(dest => dest.OwnerUsername, src => src.Owner != null ? src.Owner.Username : null)
             .Map(dest => dest.RecieverId, src => src.Reciever != null ? src.Reciever.EntityId : Guid.Empty)
-            .Map(dest => dest.DocumentId, src => src.Document != null ? src.Document.EntityId : Guid.Empty);
+            .Map(dest => dest.RecieverUsername, src => src.Reciever != null ? src.Reciever.Username : null)
+            .Map(dest => dest.DocumentId, src => src.Document != null ? src.Document.EntityId : Guid.Empty)
+            .Map(dest => dest.DocumentName, src => src.Document != null ? src.Document.Name : null);
     }
 }

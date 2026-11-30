@@ -11,6 +11,7 @@ public interface IShareRequestService : IBaseService<ShareRequest>
     Task<ShareRequest?> GetWithRelationsAsync(Guid shareRequestId, CancellationToken ct = default);
     Task<ShareRequest> CreateAsync(Guid ownerId, Guid recieverId, Guid documentId, CancellationToken ct = default);
     Task<bool> ExistsAsync(Guid ownerId, Guid recieverId, Guid documentId, CancellationToken ct = default);
-    Task<bool> AcceptAsync(Guid shareRequestId, Permission permission, CancellationToken ct = default);
-    Task<bool> DeclineAsync(Guid shareRequestId, CancellationToken ct = default);
+    Task AcceptAsync(Guid shareRequestId, Guid recieverId, CancellationToken ct = default);
+    Task DeclineAsync(Guid shareRequestId, Guid recieverId, CancellationToken ct = default);
+    Task CancelAsync(Guid shareRequestId, Guid ownerId, CancellationToken ct = default);
 }
