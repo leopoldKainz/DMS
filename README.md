@@ -229,7 +229,7 @@ After `down -v` the schema is created again by the EF Core migrations on the nex
 | GET | `/Document/search` | yes |
 | DELETE | `/Document/{id}` | yes |
 
-The full spec is in [`DMS.API/api-spec.yaml`](DMS.API/api-spec.yaml). For manual testing there is a Postman collection: [`DMS.postman_collection.json`](DMS.postman_collection.json).
+The full spec is in [`DMS.API/api-spec.yaml`](DMS.API/api-spec.yaml). The Postman collection [`DMS.postman_collection.json`](DMS.postman_collection.json) tests the API with four user stories, see [Testing](#testing).
 
 ## Testing
 
@@ -250,7 +250,30 @@ Run all tests with:
 dotnet test DMS.slnx
 ```
 
-Besides that we test the API by hand with Swagger and Postman and click through the web UI.
+### Postman collection
+
+[`DMS.postman_collection.json`](DMS.postman_collection.json) contains integration tests for four user stories. Each folder is one user story and runs on its own, because it registers its own users:
+
+1. **Register and log in:** register, log in, get the own user
+2. **Upload and retrieve a document:** upload a PDF, see it in the list, wait for OCR, download it
+3. **Search documents:** upload a PDF, wait for OCR, find it by a word from its content
+4. **Share a document:** the owner shares a document, the receiver accepts and sees it
+
+The uploads use [`postman/Exercise_CID2_testdatei.pdf`](postman/Exercise_CID2_testdatei.pdf). The GenAI summary is not tested.
+
+To run it:
+
+1. Start the stack with `docker compose -f local-compose.yml up --build`.
+2. In Postman go to Settings → General → Working directory and choose the repository root, so the PDF is found.
+3. Import the collection and run it in the Collection Runner. The "Wait for OCR" request repeats itself until OCR is done, which only works in the Runner.
+
+It can also be run from the terminal with Newman:
+
+```bash
+npx newman run DMS.postman_collection.json --working-dir .
+```
+
+Besides that we test the API by hand with Swagger and click through the web UI.
 
 The CI pipeline ([`.github/workflows/ci.yaml`](.github/workflows/ci.yaml)) runs on every push and pull request to `main`. It builds the backend and runs the tests, and in a second job it builds the frontend. The `ci-complete` job only passes when both jobs passed, so we only need one required check in the branch protection rules.
 
