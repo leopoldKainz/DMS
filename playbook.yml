@@ -19,20 +19,29 @@
         state: started
         enabled: yes
 
+    - name: Configure vm.max_map_count for Elasticsearch
+      copy:
+        dest: /etc/sysctl.d/99-elasticsearch.conf
+        content: "vm.max_map_count=262144\n"
+        mode: "0644"
+
+    - name: Apply sysctl settings
+      command: sysctl --system
+
     - name: Create application directory
       file:
         path: /opt/DMS
         state: directory
 
     - name: Copy deployment files to server
-        copy:
-          src: "{{ item }}"
-          dest: /opt/DMS/
-        loop:
-          - ./docker-compose.yml
-          - ./.env
+      copy:
+        src: "{{ item }}"
+        dest: /opt/DMS/
+      loop:
+        - ./docker-compose.yml
+        - ./.env
 
-    - name: Pull latest image and start Docker Compose
-      command: docker compose up -d --pull always
+    - name: Pull latest images and start Docker Compose
+      command: docker compose up -d --pull always --wait
       args:
         chdir: /opt/DMS/
