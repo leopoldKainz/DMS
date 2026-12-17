@@ -1,133 +1,1051 @@
 {
   "info": {
-    "_postman_id": "182a8afe-860b-4d76-898c-6679e0c9a08f",
     "name": "DMS",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "_exporter_id": "48900985",
-    "_collection_link": "https://go.postman.co/collection/48900985-182a8afe-860b-4d76-898c-6679e0c9a08f?source=collection_link"
+    "description": "Vier User Stories des DMS. Jeder Ordner ist eine User Story und läuft für sich allein (er legt seine eigenen User an).\n\n**Vor dem Ausführen**\n1. Stack starten: `docker compose -f local-compose.yml up --build`\n2. Postman → Settings → General → Working directory: auf den Projektordner stellen, damit `postman/Exercise_CID2_testdatei.pdf` gefunden wird.\n\nDie Collection im Collection Runner ausführen. \"Wait for OCR\" wiederholt sich selbst, bis der OCR-Worker fertig ist. Das funktioniert nur im Runner.\n\n---\n\nFour user stories of the DMS. Each folder is one user story and runs on its own (it creates its own users).\n\n**Before running**\n1. Start the stack: `docker compose -f local-compose.yml up --build`\n2. Postman → Settings → General → Working directory: the repository root, so `postman/Exercise_CID2_testdatei.pdf` is found.\n\nRun the collection in the Collection Runner. \"Wait for OCR\" repeats itself until the OCR worker is done, which only works in the Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "password",
+      "value": "Password123!"
+    },
+    {
+      "key": "searchTerm",
+      "value": "Jenkins"
+    },
+    {
+      "key": "pollDelayMs",
+      "value": "2000"
+    },
+    {
+      "key": "maxAttempts",
+      "value": "30"
+    }
+  ],
   "item": [
     {
-      "name": "Register User",
-      "request": {
-        "method": "POST",
-        "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{\r\n  \"username\": \"leopold\",\r\n  \"email\": \"leopold@leopold.com\",\r\n  \"password\": \"Password1\"\r\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
+      "name": "1 · Register and log in",
+      "description": "As a new user I want to register and log in, so that I can use the DMS.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{s1_userToken}}",
+            "type": "string"
           }
+        ]
+      },
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = Date.now().toString().slice(-6);",
+                  "pm.collectionVariables.set('s1_user', `s1_user_${run}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('s1_userId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{s1_user}}\",\n  \"email\": \"{{s1_user}}@dms.test\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
         },
-        "url": {
-          "raw": "http://localhost:8080/User/register",
-          "protocol": "http",
-          "host": ["localhost"],
-          "port": "8080",
-          "path": ["User", "register"]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "Get User by ID",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://localhost:8080/User/0191c08b-81c0-7053-a670-e9df9a8af0df",
-          "protocol": "http",
-          "host": ["localhost"],
-          "port": "8080",
-          "path": ["User", "0191c08b-81c0-7053-a670-e9df9a8af0df"]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "Upload Document",
-      "request": {
-        "method": "POST",
-        "header": [],
-        "body": {
-          "mode": "formdata",
-          "formdata": [
+        {
+          "name": "Login",
+          "event": [
             {
-              "key": "files",
-              "type": "file",
-              "uuid": "82f3c08b-81c0-4053-a670-e9df9a8af0df",
-              "src": "./README.md"
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('s1_userToken', pm.response.json().token);"
+                ]
+              }
             }
-          ]
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"{{s1_user}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
         },
-        "url": {
-          "raw": "http://localhost:8080/Document/upload?userId=0191c08b-81c0-7053-a670-e9df9a8af0df",
-          "protocol": "http",
-          "host": ["localhost"],
-          "port": "8080",
-          "path": ["Document", "upload"],
-          "query": [
+        {
+          "name": "Get my user",
+          "event": [
             {
-              "key": "userId",
-              "value": "0191c08b-81c0-7053-a670-e9df9a8af0df"
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('It is the registered user', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('s1_userId')));"
+                ]
+              }
             }
-          ]
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "me"
+              ]
+            }
+          },
+          "response": []
         }
-      },
-      "response": []
+      ]
     },
     {
-      "name": "GEt Document by User",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://localhost:8080/Document?userId=0191c08b-81c0-7053-a670-e9df9a8af0df",
-          "protocol": "http",
-          "host": ["localhost"],
-          "port": "8080",
-          "path": ["Document"],
-          "query": [
+      "name": "2 · Upload and retrieve a document",
+      "description": "As a user I want to upload documents, so that I can access them later.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{s2_userToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Register",
+          "event": [
             {
-              "key": "userId",
-              "value": "0191c08b-81c0-7053-a670-e9df9a8af0df"
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = Date.now().toString().slice(-6);",
+                  "pm.collectionVariables.set('s2_user', `s2_user_${run}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('s2_userId', pm.response.json().id);"
+                ]
+              }
             }
-          ]
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{s2_user}}\",\n  \"email\": \"{{s2_user}}@dms.test\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('s2_userToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"{{s2_user}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upload document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('s2_DocumentId', pm.response.json()[0].id);",
+                  "pm.collectionVariables.set('s2_Attempts', 0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/Document/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "Document",
+                "upload"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": "postman/Exercise_CID2_testdatei.pdf"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List my documents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The uploaded document is in the list', () => pm.expect(pm.response.json().map(d => d.id)).to.include(pm.collectionVariables.get('s2_DocumentId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/Document",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "Document"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Wait for OCR",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.collectionVariables.get('s2_Attempts')) > 0) {",
+                  "    setTimeout(() => {}, Number(pm.collectionVariables.get('pollDelayMs')));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const status = pm.response.json().ocrStatus;",
+                  "const attempt = Number(pm.collectionVariables.get('s2_Attempts')) + 1;",
+                  "",
+                  "if ((status === 'Pending' || status === 'Processing') && attempt < Number(pm.collectionVariables.get('maxAttempts'))) {",
+                  "    pm.collectionVariables.set('s2_Attempts', attempt);",
+                  "    if (pm.execution && pm.execution.setNextRequest) {",
+                  "        pm.execution.setNextRequest(pm.info.requestId);",
+                  "    } else {",
+                  "        postman.setNextRequest(pm.info.requestId);",
+                  "    }",
+                  "} else {",
+                  "    pm.collectionVariables.set('s2_Attempts', 0);",
+                  "    pm.test('OCR is done', () => pm.expect(status).to.eql('Done'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/Document/{{s2_DocumentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "Document",
+                "{{s2_DocumentId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Download document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The file is not empty', () => pm.expect(pm.response.responseSize).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/Document/{{s2_DocumentId}}/download",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "Document",
+                "{{s2_DocumentId}}",
+                "download"
+              ]
+            }
+          },
+          "response": []
         }
-      },
-      "response": []
+      ]
     },
     {
-      "name": "Get Document by ID",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://localhost:8080/Document/0191c08b-81c0-7053-a670-e9df9a8af0df",
-          "protocol": "http",
-          "host": ["localhost"],
-          "port": "8080",
-          "path": ["Document", "0191c08b-81c0-7053-a670-e9df9a8af0df"]
-        }
+      "name": "3 · Search documents",
+      "description": "As a user I want to search the content of my documents, so that I can find them quickly.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{s3_userToken}}",
+            "type": "string"
+          }
+        ]
       },
-      "response": []
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = Date.now().toString().slice(-6);",
+                  "pm.collectionVariables.set('s3_user', `s3_user_${run}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('s3_userId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{s3_user}}\",\n  \"email\": \"{{s3_user}}@dms.test\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('s3_userToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"{{s3_user}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upload document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('s3_DocumentId', pm.response.json()[0].id);",
+                  "pm.collectionVariables.set('s3_Attempts', 0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/Document/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "Document",
+                "upload"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": "postman/Exercise_CID2_testdatei.pdf"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Wait for OCR",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.collectionVariables.get('s3_Attempts')) > 0) {",
+                  "    setTimeout(() => {}, Number(pm.collectionVariables.get('pollDelayMs')));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const status = pm.response.json().ocrStatus;",
+                  "const attempt = Number(pm.collectionVariables.get('s3_Attempts')) + 1;",
+                  "",
+                  "if ((status === 'Pending' || status === 'Processing') && attempt < Number(pm.collectionVariables.get('maxAttempts'))) {",
+                  "    pm.collectionVariables.set('s3_Attempts', attempt);",
+                  "    if (pm.execution && pm.execution.setNextRequest) {",
+                  "        pm.execution.setNextRequest(pm.info.requestId);",
+                  "    } else {",
+                  "        postman.setNextRequest(pm.info.requestId);",
+                  "    }",
+                  "} else {",
+                  "    pm.collectionVariables.set('s3_Attempts', 0);",
+                  "    pm.test('OCR is done', () => pm.expect(status).to.eql('Done'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/Document/{{s3_DocumentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "Document",
+                "{{s3_DocumentId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Search by content",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.collectionVariables.get('s3_Attempts')) > 0) {",
+                  "    setTimeout(() => {}, Number(pm.collectionVariables.get('pollDelayMs')));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const found = pm.response.json().map(d => d.id).includes(pm.collectionVariables.get('s3_DocumentId'));",
+                  "const attempt = Number(pm.collectionVariables.get('s3_Attempts')) + 1;",
+                  "",
+                  "if (!found && attempt < 5) {",
+                  "    pm.collectionVariables.set('s3_Attempts', attempt);",
+                  "    if (pm.execution && pm.execution.setNextRequest) {",
+                  "        pm.execution.setNextRequest(pm.info.requestId);",
+                  "    } else {",
+                  "        postman.setNextRequest(pm.info.requestId);",
+                  "    }",
+                  "} else {",
+                  "    pm.test('The document is found by a word from its content', () => pm.expect(found).to.be.true);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/Document/search?query={{searchTerm}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "Document",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{searchTerm}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
     },
     {
-      "name": "Delete Document",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": {
-          "raw": "http://localhost:8080/Document/0191c08b-81c0-7053-a670-e9df9a8af0df",
-          "protocol": "http",
-          "host": ["localhost"],
-          "port": "8080",
-          "path": ["Document", "0191c08b-81c0-7053-a670-e9df9a8af0df"]
-        }
+      "name": "4 · Share a document",
+      "description": "As a user I want to share a document with another user, so that we can both access it.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{s4_ownerToken}}",
+            "type": "string"
+          }
+        ]
       },
-      "response": []
+      "item": [
+        {
+          "name": "Register owner",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = Date.now().toString().slice(-6);",
+                  "pm.collectionVariables.set('s4_owner', `s4_owner_${run}`);",
+                  "pm.collectionVariables.set('s4_receiver', `s4_receiver_${run}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('s4_ownerId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{s4_owner}}\",\n  \"email\": \"{{s4_owner}}@dms.test\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register receiver",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('s4_receiverId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{s4_receiver}}\",\n  \"email\": \"{{s4_receiver}}@dms.test\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login owner",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('s4_ownerToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"{{s4_owner}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login receiver",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('s4_receiverToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/User/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "User",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"{{s4_receiver}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upload document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('s4_DocumentId', pm.response.json()[0].id);",
+                  "pm.collectionVariables.set('s4_Attempts', 0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/Document/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "Document",
+                "upload"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": "postman/Exercise_CID2_testdatei.pdf"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Share with receiver",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('s4_ShareRequestId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ShareRequest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ShareRequest"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"{{s4_DocumentId}}\",\n  \"username\": \"{{s4_receiver}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Receiver accepts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s4_receiverToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ShareRequest/{{s4_ShareRequestId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ShareRequest",
+                "{{s4_ShareRequestId}}",
+                "accept"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Receiver sees the document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The shared document is in the receiver\\'s list', () => pm.expect(pm.response.json().map(d => d.id)).to.include(pm.collectionVariables.get('s4_DocumentId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{s4_receiverToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/Document",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "Document"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }
