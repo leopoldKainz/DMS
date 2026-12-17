@@ -1,6 +1,7 @@
 services:
   api:
     image: smo11h/dms-api:latest
+    restart: unless-stopped
     ports:
       - "8080:8080"
     depends_on:
@@ -28,9 +29,7 @@ services:
 
   ocr-worker:
     image: smo11h/dms-ocr:latest
-    build:
-      context: .
-      dockerfile: DMS.OCR/Dockerfile
+    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -53,9 +52,7 @@ services:
 
   genai-worker:
     image: smo11h/dms-genai:latest
-    build:
-      context: .
-      dockerfile: DMS.GenAI/Dockerfile
+    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -66,6 +63,7 @@ services:
 
   db:
     image: postgres:17
+    restart: unless-stopped
     ports:
       - "5432:5432"
     volumes:
@@ -80,14 +78,16 @@ services:
 
   web:
     image: smo11h/dms-web:latest
+    restart: unless-stopped
     ports:
       - "80:80"
     depends_on:
       api:
         condition: service_healthy
-  
+
   rabbitmq:
     image: rabbitmq:4.3.6-management
+    restart: unless-stopped
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -103,6 +103,7 @@ services:
 
   rustfs:
     image: rustfs/rustfs:1.0.5
+    restart: unless-stopped
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -124,6 +125,7 @@ services:
 
   elasticsearch:
     image: elasticsearch:8.19.25
+    restart: unless-stopped
     ports:
       - "9200:9200"
     environment:
@@ -141,6 +143,8 @@ services:
 
   kibana:
     image: kibana:8.19.25
+    restart: unless-stopped
+    profiles: ["debug"]
     ports:
       - "5601:5601"
     environment:

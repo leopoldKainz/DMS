@@ -4,6 +4,14 @@ terraform {
             source  = "hashicorp/aws"
             version = "~> 5.0"
         }
+        tls = {
+            source  = "hashicorp/tls"
+            version = "~> 4.0"
+        }
+        local = {
+            source  = "hashicorp/local"
+            version = "~> 2.0"
+        }
     }
 }
 
@@ -27,6 +35,21 @@ provider "aws" {
     token      = var.aws_session_token
 }
 
+data "aws_ami" "ubuntu" {
+    most_recent = true
+    owners      = ["099720109477"]
+
+    filter {
+        name   = "name"
+        values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
+    }
+
+    filter {
+        name   = "virtualization-type"
+        values = ["hvm"]
+    }
+}
+
 resource "tls_private_key" "temp_key" {
     algorithm = "RSA"
     rsa_bits  = 4096
@@ -45,7 +68,7 @@ resource "local_file" "ssh_key" {
 
 resource "aws_security_group" "app_sg" {
     name        = "dms_app_sg"
-    description = "Allow SSH and HTTP traffic"
+    description = "Allow SSH, HTTP, API, and RabbitMQ management traffic"
 
     ingress {
         from_port   = 22
@@ -57,6 +80,13 @@ resource "aws_security_group" "app_sg" {
     ingress {
         from_port   = 80
         to_port     = 80
+        protocol    = "tcp"
+        cidr_blocks = ["0.0.0.0/0"]
+    }
+
+    ingress {
+        from_port   = 8080
+        to_port     = 8080
         protocol    = "tcp"
         cidr_blocks = ["0.0.0.0/0"]
     }
@@ -77,10 +107,16 @@ resource "aws_security_group" "app_sg" {
 }
 
 resource "aws_instance" "app_server" {
-    ami           = "ami-097d7f07b25dd693"
-    instance_type = "t3.small"
-    key_name      = aws_key_pair.deployer.key_name
+    ami                    = data.aws_ami.ubuntu.id
+    instance_type          = "t3.medium"
+    key_name               = aws_key_pair.deployer.key_name
     vpc_security_group_ids = [aws_security_group.app_sg.id]
+
+    root_block_device {
+        volume_size           = 30
+        volume_type           = "gp3"
+        delete_on_termination = true
+    }
 
     tags = {
         Name = "DMS-App-Server"
@@ -89,4 +125,12 @@ resource "aws_instance" "app_server" {
 
 output "instance_ip" {
     value = aws_instance.app_server.public_ip
+}
+
+output "web_url" {
+    value = "http://${aws_instance.app_server.public_ip}"
+}
+
+output "api_url" {
+    value = "http://${aws_instance.app_server.public_ip}/api"
 }
